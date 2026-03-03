@@ -1,0 +1,1524 @@
+{
+	"info": {
+		"_postman_id": "b1b1e1a0-1234-4abc-9def-000000000001",
+		"name": "Biblioteca Microservicios - Taller Seguridad JWT",
+		"description": "Colección completa para probar los 4 microservicios de la Biblioteca con seguridad JWT (Keycloak).\n\nOrden de ejecución:\n1. Obtener tokens para cada rol\n2. Probar endpoints con tokens válidos\n3. Probar acceso denegado con roles incorrectos\n4. Probar con token inválido/expirado\n5. Limpieza de datos (devolver libros prestados, restaurar disponibilidad)\n\n**Darle Run a la colección completa y todo funciona.**",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "keycloak_url",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "realm",
+			"value": "biblioteca-realm"
+		},
+		{
+			"key": "catalogo_url",
+			"value": "http://localhost:8082"
+		},
+		{
+			"key": "circulacion_url",
+			"value": "http://localhost:8083"
+		},
+		{
+			"key": "notificacion_url",
+			"value": "http://localhost:8084"
+		},
+		{
+			"key": "usuarios_url",
+			"value": "http://localhost:8081"
+		},
+		{
+			"key": "admin_token",
+			"value": ""
+		},
+		{
+			"key": "bibliotecario_token",
+			"value": ""
+		},
+		{
+			"key": "usuario_token",
+			"value": ""
+		},
+		{
+			"key": "notificador_token",
+			"value": ""
+		},
+		{
+			"key": "prestamo_id",
+			"value": ""
+		},
+		{
+			"key": "original_email",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "1. Autenticación - Obtener Tokens",
+			"item": [
+				{
+					"name": "1.1 Login ADMIN",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Login ADMIN exitoso - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Token JWT recibido', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.access_token).to.be.a('string');",
+									"    pm.expect(jsonData.access_token.length).to.be.greaterThan(0);",
+									"    pm.collectionVariables.set('admin_token', jsonData.access_token);",
+									"    console.log('Admin token guardado correctamente');",
+									"});",
+									"",
+									"pm.test('Token tiene tipo Bearer', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.token_type).to.eql('Bearer');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{ "key": "grant_type", "value": "password" },
+								{ "key": "client_id", "value": "microservicios-catalogo" },
+								{ "key": "username", "value": "admin" },
+								{ "key": "password", "value": "1234" }
+							]
+						},
+						"url": {
+							"raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+							"host": ["{{keycloak_url}}"],
+							"path": ["realms", "{{realm}}", "protocol", "openid-connect", "token"]
+						},
+						"description": "Obtiene un token JWT para el usuario ADMIN. El token se guarda automáticamente en la variable admin_token."
+					}
+				},
+				{
+					"name": "1.2 Login BIBLIOTECARIO",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Login BIBLIOTECARIO exitoso - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Token JWT recibido', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.access_token).to.be.a('string');",
+									"    pm.collectionVariables.set('bibliotecario_token', jsonData.access_token);",
+									"    console.log('Bibliotecario token guardado correctamente');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{ "key": "grant_type", "value": "password" },
+								{ "key": "client_id", "value": "microservicios-catalogo" },
+								{ "key": "username", "value": "bibliotecario" },
+								{ "key": "password", "value": "1234" }
+							]
+						},
+						"url": {
+							"raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+							"host": ["{{keycloak_url}}"],
+							"path": ["realms", "{{realm}}", "protocol", "openid-connect", "token"]
+						},
+						"description": "Obtiene un token JWT para el usuario BIBLIOTECARIO."
+					}
+				},
+				{
+					"name": "1.3 Login USUARIO",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Login USUARIO exitoso - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Token JWT recibido', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.access_token).to.be.a('string');",
+									"    pm.collectionVariables.set('usuario_token', jsonData.access_token);",
+									"    console.log('Usuario token guardado correctamente');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{ "key": "grant_type", "value": "password" },
+								{ "key": "client_id", "value": "microservicios-usuarios" },
+								{ "key": "username", "value": "usuario1" },
+								{ "key": "password", "value": "1234" }
+							]
+						},
+						"url": {
+							"raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+							"host": ["{{keycloak_url}}"],
+							"path": ["realms", "{{realm}}", "protocol", "openid-connect", "token"]
+						},
+						"description": "Obtiene un token JWT para el usuario USUARIO (lector)."
+					}
+				},
+				{
+					"name": "1.4 Login NOTIFICADOR",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Login NOTIFICADOR exitoso - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Token JWT recibido', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.access_token).to.be.a('string');",
+									"    pm.collectionVariables.set('notificador_token', jsonData.access_token);",
+									"    console.log('Notificador token guardado correctamente');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{ "key": "grant_type", "value": "password" },
+								{ "key": "client_id", "value": "microservicios-notificacion" },
+								{ "key": "username", "value": "notificador" },
+								{ "key": "password", "value": "1234" }
+							]
+						},
+						"url": {
+							"raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+							"host": ["{{keycloak_url}}"],
+							"path": ["realms", "{{realm}}", "protocol", "openid-connect", "token"]
+						},
+						"description": "Obtiene un token JWT para el usuario NOTIFICADOR."
+					}
+				}
+			],
+			"description": "Obtiene tokens JWT de Keycloak para los 4 roles. Los tokens se guardan automáticamente en variables de colección."
+		},
+		{
+			"name": "2. Catálogo - Acceso con token válido",
+			"item": [
+				{
+					"name": "2.1 [ADMIN] Obtener libro por ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('ADMIN puede obtener libro - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Libro tiene campos esperados', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('titulo');",
+									"    pm.expect(jsonData).to.have.property('disponible');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1"]
+						}
+					}
+				},
+				{
+					"name": "2.2 [BIBLIOTECARIO] Verificar disponibilidad",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO puede verificar disponibilidad - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Respuesta es booleano', function () {",
+									"    var body = pm.response.text();",
+									"    pm.expect(body === 'true' || body === 'false').to.be.true;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1/disponible",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1", "disponible"]
+						}
+					}
+				},
+				{
+					"name": "2.3 [USUARIO] Buscar libros por título",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO puede buscar libros - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Respuesta es un array', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/buscar?criterio=1984",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "buscar"],
+							"query": [
+								{ "key": "criterio", "value": "1984" }
+							]
+						}
+					}
+				},
+				{
+					"name": "2.4 [BIBLIOTECARIO] Actualizar disponibilidad",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO puede actualizar disponibilidad - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "false"
+						},
+						"url": {
+							"raw": "{{catalogo_url}}/libros/2/disponibilidad",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "2", "disponibilidad"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de acceso exitoso al microservicio de Catálogo con tokens válidos y roles autorizados."
+		},
+		{
+			"name": "3. Circulación - Acceso con token válido",
+			"item": [
+				{
+					"name": "3.1 [ADMIN] Obtener todos los préstamos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('ADMIN puede obtener préstamos - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Respuesta es un array', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"});",
+									"",
+									"// Guardar IDs de prestamos existentes para no confundir con el nuevo",
+									"var prestamos = pm.response.json();",
+									"var existingIds = prestamos.map(function(p) { return p.id ? p.id.prestamoid_value : null; });",
+									"pm.collectionVariables.set('existing_prestamo_ids', JSON.stringify(existingIds));"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestamos",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestamos"]
+						}
+					}
+				},
+				{
+					"name": "3.2 [BIBLIOTECARIO] Prestar libro",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO puede prestar libro - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"console.log('Libro 1 prestado al usuario 1. Se buscará el ID del préstamo en el siguiente request.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestar?usuarioId=1&libroId=1",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestar"],
+							"query": [
+								{ "key": "usuarioId", "value": "1" },
+								{ "key": "libroId", "value": "1" }
+							]
+						}
+					}
+				},
+				{
+					"name": "3.3 [ADMIN] Obtener préstamos (capturar ID nuevo)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Obtener préstamos después de prestar - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Hay préstamos en el sistema', function () {",
+									"    var prestamos = pm.response.json();",
+									"    pm.expect(prestamos.length).to.be.greaterThan(0);",
+									"",
+									"    // Buscar el préstamo nuevo (libroId=1, estado=ACTIVO)",
+									"    var existingIdsStr = pm.collectionVariables.get('existing_prestamo_ids');",
+									"    var existingIds = existingIdsStr ? JSON.parse(existingIdsStr) : [];",
+									"",
+									"    var nuevoPrestamo = prestamos.find(function(p) {",
+									"        var pid = p.id ? p.id.prestamoid_value : null;",
+									"        return p.estado === 'ACTIVO' && p.libroId && p.libroId.libroid_value === '1' && existingIds.indexOf(pid) === -1;",
+									"    });",
+									"",
+									"    if (!nuevoPrestamo) {",
+									"        // Fallback: tomar el último ACTIVO con libroId 1",
+									"        nuevoPrestamo = prestamos.filter(function(p) {",
+									"            return p.estado === 'ACTIVO' && p.libroId && p.libroId.libroid_value === '1';",
+									"        }).pop();",
+									"    }",
+									"",
+									"    if (nuevoPrestamo && nuevoPrestamo.id) {",
+									"        pm.collectionVariables.set('prestamo_id', nuevoPrestamo.id.prestamoid_value);",
+									"        console.log('Prestamo ID guardado: ' + nuevoPrestamo.id.prestamoid_value);",
+									"    } else {",
+									"        console.log('No se encontró préstamo nuevo, usando primer ACTIVO');",
+									"        var activo = prestamos.find(function(p) { return p.estado === 'ACTIVO'; });",
+									"        if (activo && activo.id) {",
+									"            pm.collectionVariables.set('prestamo_id', activo.id.prestamoid_value);",
+									"        }",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestamos",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestamos"]
+						}
+					}
+				},
+				{
+					"name": "3.4 [USUARIO] Consultar préstamos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO puede consultar préstamos - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Respuesta contiene préstamos', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"    pm.expect(jsonData.length).to.be.greaterThan(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestamos",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestamos"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de acceso exitoso al microservicio de Circulación."
+		},
+		{
+			"name": "4. Notificación - Acceso con token válido",
+			"item": [
+				{
+					"name": "4.1 [NOTIFICADOR] Enviar notificación",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('NOTIFICADOR puede enviar notificación - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{notificador_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"usuarioId\": \"1\",\n    \"mensaje\": \"Recordatorio: su libro vence en 3 días\"\n}"
+						},
+						"url": {
+							"raw": "{{notificacion_url}}/notificar",
+							"host": ["{{notificacion_url}}"],
+							"path": ["notificar"]
+						}
+					}
+				},
+				{
+					"name": "4.2 [ADMIN] Enviar notificación",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('ADMIN puede enviar notificación - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"usuarioId\": \"1\",\n    \"mensaje\": \"Notificación de prueba desde ADMIN\"\n}"
+						},
+						"url": {
+							"raw": "{{notificacion_url}}/notificar",
+							"host": ["{{notificacion_url}}"],
+							"path": ["notificar"]
+						}
+					}
+				},
+				{
+					"name": "4.3 [BIBLIOTECARIO] Enviar notificación",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO puede enviar notificación - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"usuarioId\": \"1\",\n    \"mensaje\": \"Notificación de prueba desde BIBLIOTECARIO\"\n}"
+						},
+						"url": {
+							"raw": "{{notificacion_url}}/notificar",
+							"host": ["{{notificacion_url}}"],
+							"path": ["notificar"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de acceso exitoso al microservicio de Notificación."
+		},
+		{
+			"name": "5. Usuarios - Acceso con token válido",
+			"item": [
+				{
+					"name": "5.1 [ADMIN] Obtener usuario por ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('ADMIN puede obtener usuario - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Usuario tiene campos esperados', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('nombre');",
+									"    pm.expect(jsonData).to.have.property('email');",
+									"",
+									"    // Guardar email original para restaurar después",
+									"    if (jsonData.email && jsonData.email.email_value) {",
+									"        pm.collectionVariables.set('original_email', jsonData.email.email_value);",
+									"        console.log('Email original guardado: ' + jsonData.email.email_value);",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1"]
+						}
+					}
+				},
+				{
+					"name": "5.2 [USUARIO] Obtener su propio perfil",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO puede ver su perfil - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Perfil tiene nombre', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('nombre');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1"]
+						}
+					}
+				},
+				{
+					"name": "5.3 [USUARIO] Cambiar email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO puede cambiar su email - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "\"nuevo_correo@test.com\""
+						},
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1/email",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1", "email"]
+						}
+					}
+				},
+				{
+					"name": "5.4 [BIBLIOTECARIO] Consultar usuario",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO puede consultar usuario - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Email fue actualizado', function () {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.email && jsonData.email.email_value) {",
+									"        pm.expect(jsonData.email.email_value).to.include('nuevo_correo');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de acceso exitoso al microservicio de Usuarios."
+		},
+		{
+			"name": "6. Pruebas de Seguridad - Acceso DENEGADO por rol",
+			"item": [
+				{
+					"name": "6.1 [USUARIO] Intenta actualizar disponibilidad (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO NO puede actualizar disponibilidad - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: USUARIO no tiene permiso para modificar catálogo.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "true"
+						},
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1/disponibilidad",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1", "disponibilidad"]
+						}
+					}
+				},
+				{
+					"name": "6.2 [USUARIO] Intenta prestar libro (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO NO puede prestar libros - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: USUARIO no tiene permiso para prestar libros.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestar?usuarioId=1&libroId=2",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestar"],
+							"query": [
+								{ "key": "usuarioId", "value": "1" },
+								{ "key": "libroId", "value": "2" }
+							]
+						}
+					}
+				},
+				{
+					"name": "6.3 [NOTIFICADOR] Intenta consultar libro (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('NOTIFICADOR NO puede consultar catálogo - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: NOTIFICADOR no tiene acceso al catálogo.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{notificador_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1"]
+						}
+					}
+				},
+				{
+					"name": "6.4 [USUARIO] Intenta enviar notificación (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('USUARIO NO puede enviar notificaciones - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: USUARIO no tiene permiso para enviar notificaciones.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{usuario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"usuarioId\": \"1\",\n    \"mensaje\": \"Intento no autorizado\"\n}"
+						},
+						"url": {
+							"raw": "{{notificacion_url}}/notificar",
+							"host": ["{{notificacion_url}}"],
+							"path": ["notificar"]
+						}
+					}
+				},
+				{
+					"name": "6.5 [BIBLIOTECARIO] Intenta crear usuario (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('BIBLIOTECARIO NO puede crear usuarios (POST) - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: Solo ADMIN puede crear usuarios.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{bibliotecario_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						},
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios"]
+						}
+					}
+				},
+				{
+					"name": "6.6 [NOTIFICADOR] Intenta ver préstamos (403)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('NOTIFICADOR NO puede ver préstamos - Status 403', function () {",
+									"    pm.response.to.have.status(403);",
+									"});",
+									"",
+									"console.log('Correcto: NOTIFICADOR no tiene acceso a circulación.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{notificador_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestamos",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestamos"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de seguridad: verificar que usuarios con roles incorrectos reciben 403 Forbidden."
+		},
+		{
+			"name": "7. Pruebas de Seguridad - Token inválido/sin token",
+			"item": [
+				{
+					"name": "7.1 Sin token - Catálogo (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Sin token devuelve 401 Unauthorized', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"console.log('Correcto: Acceso sin token es rechazado.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1"]
+						}
+					}
+				},
+				{
+					"name": "7.2 Token inválido - Catálogo (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Token inválido devuelve 401 Unauthorized', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"console.log('Correcto: Token inválido/corrupto es rechazado.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer token_invalido_12345_corrupto"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1"]
+						}
+					}
+				},
+				{
+					"name": "7.3 Sin token - Circulación (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Sin token devuelve 401 en Circulación', function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/prestamos",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "prestamos"]
+						}
+					}
+				},
+				{
+					"name": "7.4 Sin token - Notificación (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Sin token devuelve 401 en Notificación', function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"usuarioId\": \"1\",\n    \"mensaje\": \"test\"\n}"
+						},
+						"url": {
+							"raw": "{{notificacion_url}}/notificar",
+							"host": ["{{notificacion_url}}"],
+							"path": ["notificar"]
+						}
+					}
+				},
+				{
+					"name": "7.5 Sin token - Usuarios (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Sin token devuelve 401 en Usuarios', function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1"]
+						}
+					}
+				},
+				{
+					"name": "7.6 Token expirado/manipulado - Usuarios (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Token manipulado devuelve 401', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"console.log('Correcto: Token expirado o manipulado es rechazado.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjEwMDAwMDAwMDAsImlhdCI6MTAwMDAwMDAwMCwianRpIjoiZmFrZSIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MC9yZWFsbXMvYmlibGlvdGVjYS1yZWFsbSIsInN1YiI6ImZha2UiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJtaWNyb3NlcnZpY2lvcy11c3VhcmlvcyIsInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJBRE1JTiJdfX0.fake_signature_invalid"
+							}
+						],
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1"]
+						}
+					}
+				}
+			],
+			"description": "Pruebas de seguridad: verificar que requests sin token, con token inválido o token expirado reciben 401 Unauthorized."
+		},
+		{
+			"name": "8. Limpieza - Restaurar datos originales",
+			"item": [
+				{
+					"name": "8.0 Refrescar token ADMIN (por si expiró)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Refresh token ADMIN - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"var jsonData = pm.response.json();",
+									"if (jsonData.access_token) {",
+									"    pm.collectionVariables.set('admin_token', jsonData.access_token);",
+									"    console.log('Admin token refrescado para limpieza');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{ "key": "grant_type", "value": "password" },
+								{ "key": "client_id", "value": "microservicios-catalogo" },
+								{ "key": "username", "value": "admin" },
+								{ "key": "password", "value": "1234" }
+							]
+						},
+						"url": {
+							"raw": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+							"host": ["{{keycloak_url}}"],
+							"path": ["realms", "{{realm}}", "protocol", "openid-connect", "token"]
+						},
+						"description": "Refresca el token ADMIN antes de la limpieza, por si el original expiró durante las pruebas."
+					}
+				},
+				{
+					"name": "8.1 Devolver libro prestado (restaurar préstamo)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Devolver libro prestado - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"console.log('Libro devuelto. Préstamo ID: ' + pm.collectionVariables.get('prestamo_id'));"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{circulacion_url}}/circulacion/devolver?prestamoId={{prestamo_id}}",
+							"host": ["{{circulacion_url}}"],
+							"path": ["circulacion", "devolver"],
+							"query": [
+								{ "key": "prestamoId", "value": "{{prestamo_id}}" }
+							]
+						},
+						"description": "Devuelve el libro que se prestó en la prueba 3.2 para dejar la data limpia."
+					}
+				},
+				{
+					"name": "8.2 Restaurar disponibilidad libro 2 (true)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Disponibilidad libro 2 restaurada - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"console.log('Libro 2 vuelve a estar disponible.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "true"
+						},
+						"url": {
+							"raw": "{{catalogo_url}}/libros/2/disponibilidad",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "2", "disponibilidad"]
+						},
+						"description": "Restaura la disponibilidad del libro 2 que fue cambiada a false en la prueba 2.4."
+					}
+				},
+				{
+					"name": "8.3 Restaurar email original usuario 1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Email restaurado - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"console.log('Email del usuario 1 restaurado al original: ' + pm.collectionVariables.get('original_email'));"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "\"{{original_email}}\""
+						},
+						"url": {
+							"raw": "{{usuarios_url}}/usuarios/1/email",
+							"host": ["{{usuarios_url}}"],
+							"path": ["usuarios", "1", "email"]
+						},
+						"description": "Restaura el email del usuario 1 al valor original que fue guardado en la prueba 5.1."
+					}
+				},
+				{
+					"name": "8.4 Verificar libro 1 disponible de nuevo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Libro 1 está disponible de nuevo - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Libro 1 disponible = true', function () {",
+									"    var body = pm.response.text();",
+									"    pm.expect(body).to.eql('true');",
+									"});",
+									"",
+									"console.log('✅ Limpieza completa. Todos los datos restaurados.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/1/disponible",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "1", "disponible"]
+						},
+						"description": "Verifica que el libro 1 vuelve a estar disponible después de la devolución."
+					}
+				},
+				{
+					"name": "8.5 Verificar libro 2 disponible de nuevo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Libro 2 está disponible de nuevo - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Libro 2 disponible = true', function () {",
+									"    var body = pm.response.text();",
+									"    pm.expect(body).to.eql('true');",
+									"});",
+									"",
+									"console.log('✅ Verificación final completa. Colección lista para re-ejecutar.');"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{catalogo_url}}/libros/2/disponible",
+							"host": ["{{catalogo_url}}"],
+							"path": ["libros", "2", "disponible"]
+						},
+						"description": "Verifica que el libro 2 vuelve a estar disponible después de restaurar."
+					}
+				}
+			],
+			"description": "Limpieza: devuelve libros prestados, restaura disponibilidad y email original. Deja todo listo para volver a ejecutar la colección."
+		}
+	]
+}
